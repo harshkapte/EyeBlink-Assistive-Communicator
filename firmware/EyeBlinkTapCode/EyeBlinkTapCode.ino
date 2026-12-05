@@ -1,22 +1,48 @@
+/*
+  EyeBlink tap-code communicator - ESP32
+
+  IR blink sensor -> tap code -> 16x2 I2C LCD + local Wi-Fi page
+
+  Wiring:
+  IR sensor OUT -> GPIO18
+  LCD SDA       -> GPIO21
+  LCD SCL       -> GPIO22
+
+  Blink N times, pause, blink M times -> letter at row N, column M.
+  Open http://192.168.4.1 after joining the "EyeBlink" network.
+
+  Libraries: ESP32 board package, LiquidCrystal_I2C
+*/
+
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 #include <WiFi.h>
 #include <WebServer.h>
 
-// Reference implementation. Check these settings against the hardware.
-const int irPin = 18;
-const int activeState = LOW;
-const unsigned long debounceTime = 50;
-const unsigned long groupPause = 1000;
-const unsigned long rowTimeout = 8000;
-const unsigned int maxChars = 256;
+// ===== PINS =====
 
-LiquidCrystal_I2C lcd(0x27, 16, 2);
-WebServer server(80);
+const int irPin = 18;
+const int sdaPin = 21;
+const int sclPin = 22;
+const uint8_t lcdAddress = 0x27;
+
+// ===== TIMING =====
+
+const int activeState = LOW;            // sensor output level while the eye is closed
+const unsigned long debounceTime = 50;  // ms an edge has to hold before it counts
+const unsigned long groupPause = 1000;  // ms gap that ends a row or column group
+const unsigned long rowTimeout = 8000;  // ms to wait for the column before giving up
+const unsigned int maxChars = 256;      // text kept in memory for the web page
+
+// ===== WI-FI =====
 
 const char *ssid = "EyeBlink";
-const char *password = "ChangeThis123";
+const char *password = "ChangeThis123";  // change before use, 8+ characters
 
+LiquidCrystal_I2C lcd(lcdAddress, 16, 2);
+WebServer server(80);
+
+// C and K share a cell
 const char letters[5][5] = {
   {'A', 'B', 'C', 'D', 'E'},
   {'F', 'G', 'H', 'I', 'J'},
@@ -106,7 +132,7 @@ void setup() {
   rawState = stableState = digitalRead(irPin);
   stateChanged = millis();
 
-  Wire.begin(21, 22);
+  Wire.begin(sdaPin, sclPin);
   lcd.init();
   lcd.backlight();
   lcd.print("Blink code ready");

@@ -1,0 +1,40 @@
+name: ESP32 build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'firmware/**'
+      - '.github/workflows/compile.yml'
+  pull_request:
+    paths:
+      - 'firmware/**'
+      - '.github/workflows/compile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Install ESP32 core
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+
+      - name: Install LCD library
+        run: |
+          arduino-cli lib update-index
+          arduino-cli lib install "LiquidCrystal I2C"
+
+      - name: Compile
+        run: arduino-cli compile --warnings default --fqbn esp32:esp32:esp32 firmware/EyeBlinkTapCode

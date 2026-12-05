@@ -1,47 +1,85 @@
 # EyeBlink Assistive Communicator
 
-An ESP32-based text input prototype. An IR sensor mounted on glasses detects eye blinks, which are decoded using tap code. Text is displayed on a 16x2 LCD and sent over Wi-Fi.
+An IR sensor mounted on a pair of glasses picks up blinks, and an
+ESP32 turns them into letters using tap code. Text shows up on a 16x2 LCD and on a web
+page served over the ESP32's own Wi-Fi, so someone nearby can read it on their phone.
 
-## Hardware
+I built this as a hands-free way to type for people with limited motor control.
 
-- ESP32 development board
-- Digital-output IR sensor
-- 16x2 I2C LCD
-- Eyeglass frame
+## Parts
 
-| Signal | GPIO |
+- ESP32 dev board
+- IR sensor module with a digital output
+- 16x2 LCD with an I2C backpack
+- Eyeglass frame to mount the sensor on
+- A phone or laptop to read the text (optional)
+
+## Wiring
+
+| From | ESP32 |
 | --- | --- |
-| IR sensor OUT | 18 |
-| LCD SDA | 21 |
-| LCD SCL | 22 |
+| IR sensor OUT | GPIO18 |
+| LCD SDA | GPIO21 |
+| LCD SCL | GPIO22 |
+| GND (both) | GND |
 
-Connect the grounds together. ESP32 GPIOs are not 5 V tolerant; check sensor output and I2C pull-up voltages and use level shifting where required.
+The ESP32's pins are 3.3 V only. If the sensor or the LCD backpack runs at 5 V, check what
+voltage its output and I2C pull-ups sit at before connecting, and level shift if needed.
 
 ## Tap code
 
-The first group of blinks selects a row and the second selects a column.
+Blink a number of times to pick the row, pause for a second, then blink again to pick the column.
 
-| Row / Col | 1 | 2 | 3 | 4 | 5 |
+|   | 1 | 2 | 3 | 4 | 5 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | A | B | C/K | D | E |
-| 2 | F | G | H | I | J |
-| 3 | L | M | N | O | P |
-| 4 | Q | R | S | T | U |
-| 5 | V | W | X | Y | Z |
+| **1** | A | B | C/K | D | E |
+| **2** | F | G | H | I | J |
+| **3** | L | M | N | O | P |
+| **4** | Q | R | S | T | U |
+| **5** | V | W | X | Y | Z |
 
-Two blinks, a pause, then three blinks produce H. C and K share a position; the decoder returns C. Debouncing prevents one sustained blink from being counted repeatedly.
+So **H** is 2 blinks, pause, 3 blinks. C and K share a cell and it always types C.
+
+Holding your eye closed counts as one blink, since the code counts closings rather than
+how long the sensor stays active. If you pick a row and then don't blink for 8 seconds,
+the row is dropped and you start over. More than 5 blinks in a group is ignored.
 
 ## Setup
 
-The [reference sketch](firmware/EyeBlinkTapCode/EyeBlinkTapCode.ino) reconstructs the original project and uses an ESP32 access point with a browser-based receiver.
+1. In Arduino IDE, install the ESP32 board package and the `LiquidCrystal I2C` library.
+2. Open [`firmware/EyeBlinkTapCode/EyeBlinkTapCode.ino`](firmware/EyeBlinkTapCode/EyeBlinkTapCode.ino).
+3. Change the Wi-Fi password at the top of the sketch (it needs at least 8 characters).
+4. Upload, then open the serial monitor at 115200. Each row and letter gets printed there,
+   which makes it easy to test with a jumper wire before the sensor goes on the glasses.
+5. Join the `EyeBlink` Wi-Fi network on your phone and open http://192.168.4.1.
 
-1. Install the ESP32 board package and LiquidCrystal_I2C library in Arduino IDE.
-2. Check the sensor polarity, timing, LCD address (default 0x27) and Wi-Fi password.
-3. Upload and test with a simulated digital sensor input.
-4. Connect to the ESP32 access point and open the address printed in the serial monitor (normally http://192.168.4.1).
+The page refreshes on its own as letters come in. The LCD shows the last 32 characters.
 
-The LCD shows the last 32 characters.
+## Tuning
 
-## Limitations
+All of these are at the top of the sketch:
 
-The repository sketch has not been compiled or tested on the original hardware. Natural blinks and sensor alignment can cause false inputs; accuracy and latency have not been measured. Eye-facing IR exposure must be verified safe before use. This prototype is not a validated medical or emergency communication device. The HTTP receiver is unencrypted; use non-sensitive test text.
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `activeState` | `LOW` | Sensor output level when the eye is closed. Flip to `HIGH` if your module is the other way round |
+| `debounceTime` | 50 ms | How long a change has to last to count, filters out flicker |
+| `groupPause` | 1000 ms | Gap that ends a group of blinks |
+| `rowTimeout` | 8000 ms | How long it waits for the column after picking a row |
+| `lcdAddress` | `0x27` | Some backpacks use `0x3F` |
+
+Natural blinks can trigger false inputs. Adjust timing and test with simulated digital input before evaluating any eye-facing sensor.
+
+## Status and limitations
+
+The sketch here is a rewrite of the original project, not the exact firmware from the
+build, and it hasn't been run on the original hardware yet. CI checks that it compiles
+for the ESP32. A desktop simulation was reported to decode HELLO, reject a 20 ms glitch and discard an incomplete row after timeout; these are not hardware results. Treat the timing values as a starting point.
+
+Things it doesn't do yet:
+
+- No space or backspace, so a mistake stays on screen
+- No start gesture, so an involuntary blink can start a letter
+- No per-user calibration
+
+It's a student prototype, not a medical or emergency communication device. The web page is
+plain HTTP on a local network, so don't type anything private. Verify safe optical exposure before placing any powered IR sensor near an eye.
