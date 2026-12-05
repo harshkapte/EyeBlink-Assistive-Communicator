@@ -1,20 +1,25 @@
 # EyeBlink Assistive Communicator
 
-This project uses eye blinks as an input method for text communication. An IR sensor mounted on a pair of glasses detects blinks, and an ESP32 converts them into letters using tap code. The decoded text is shown on a 16x2 LCD and sent over Wi-Fi to another device.
-
-The idea was to provide a hands-free way of entering text for people with limited motor control.
+An ESP32-based text input prototype. An IR sensor mounted on glasses detects eye blinks, which are decoded using tap code. Text is displayed on a 16x2 LCD and sent over Wi-Fi.
 
 ## Hardware
 
 - ESP32 development board
-- IR sensor with digital output
-- 16x2 LCD with I2C module
+- Digital-output IR sensor
+- 16x2 I2C LCD
 - Eyeglass frame
-- Wi-Fi-enabled receiving device
 
-## How it works
+| Signal | GPIO |
+| --- | --- |
+| IR sensor OUT | 18 |
+| LCD SDA | 21 |
+| LCD SCL | 22 |
 
-The first group of blinks selects a row and the second selects a column. A pause separates the two groups.
+Connect the grounds together. ESP32 GPIOs are not 5 V tolerant; check sensor output and I2C pull-up voltages and use level shifting where required.
+
+## Tap code
+
+The first group of blinks selects a row and the second selects a column.
 
 | Row / Col | 1 | 2 | 3 | 4 | 5 |
 | --- | --- | --- | --- | --- | --- |
@@ -24,36 +29,19 @@ The first group of blinks selects a row and the second selects a column. A pause
 | 4 | Q | R | S | T | U |
 | 5 | V | W | X | Y | Z |
 
-For example, two blinks followed by a pause and three more blinks give **H**. C and K share a position; the decoder returns C.
+Two blinks, a pause, then three blinks produce H. C and K share a position; the decoder returns C. Debouncing prevents one sustained blink from being counted repeatedly.
 
-The ESP32 counts changes in the sensor output rather than counting every reading while the eye is closed. A debounce interval helps reject short signal fluctuations.
+## Setup
 
-## Wiring
+The [reference sketch](firmware/EyeBlinkTapCode/EyeBlinkTapCode.ino) reconstructs the original project and uses an ESP32 access point with a browser-based receiver.
 
-Pin assignments in the reference sketch:
+1. Install the ESP32 board package and LiquidCrystal_I2C library in Arduino IDE.
+2. Check the sensor polarity, timing, LCD address (default 0x27) and Wi-Fi password.
+3. Upload and test with a simulated digital sensor input.
+4. Connect to the ESP32 access point and open the address printed in the serial monitor (normally http://192.168.4.1).
 
-| Signal | ESP32 GPIO |
-| --- | --- |
-| IR sensor OUT | 18 |
-| LCD SDA | 21 |
-| LCD SCL | 22 |
+The LCD shows the last 32 characters.
 
-Connect grounds together. Check the sensor output and LCD I2C pull-up voltages before connecting them to the ESP32. Its GPIO pins are not 5 V tolerant; use level shifting where required.
+## Limitations
 
-## Running the sketch
-
-The [Arduino sketch](firmware/EyeBlinkTapCode/EyeBlinkTapCode.ino) is a reconstruction of the project for this repository, not a copy of the original tested firmware. It uses a local Wi-Fi access point and a browser as an example receiver.
-
-1. Install the ESP32 board package and a compatible LiquidCrystal_I2C library in Arduino IDE.
-2. Open the sketch, select the ESP32 board and check the pin assignments.
-3. Adjust the sensor polarity, blink timing and LCD address (0x27 by default) as needed. Change the example Wi-Fi password.
-4. Upload and test using a simulated digital sensor input first.
-5. Connect a phone or laptop to the ESP32 access point and open the IP address printed in the serial monitor (normally http://192.168.4.1).
-
-The receiver page updates as new characters arrive. The LCD displays the last 32 characters.
-
-## Notes
-
-Natural blinks and changes in sensor position can interfere with input. A deliberate start gesture, individual calibration and a way to erase characters would be useful improvements.
-
-The reference sketch has not been compiled or tested on the original hardware. No accuracy or latency measurements are included. Before using an eye-facing IR sensor, verify that its optical exposure is safe for that application. This is a student prototype, not a validated medical or emergency communication device. The example local HTTP connection is unencrypted; use non-sensitive test text.
+The repository sketch has not been compiled or tested on the original hardware. Natural blinks and sensor alignment can cause false inputs; accuracy and latency have not been measured. Eye-facing IR exposure must be verified safe before use. This prototype is not a validated medical or emergency communication device. The HTTP receiver is unencrypted; use non-sensitive test text.
